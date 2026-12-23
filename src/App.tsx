@@ -144,15 +144,15 @@ const ui = {
   brandMark: 'site-brand-mark',
   topbarActions: 'site-header-actions',
   statusChip: 'flex min-h-8 items-center gap-1.5 rounded-lg border border-success/10 bg-success-soft/90 px-2.5 text-xs font-semibold text-success max-[540px]:hidden',
-  topButton: 'tooltip-button [&>svg]:shrink-0 flex h-11 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-transparent bg-transparent px-3 text-sm text-muted tabular-nums transition-colors duration-150 hover:bg-slate-100 hover:text-ink active:bg-slate-200 max-[540px]:size-11 max-[540px]:justify-center max-[540px]:px-2 max-[540px]:[&>span]:hidden',
+  topButton: 'tooltip-button [&>svg]:shrink-0 flex h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border border-transparent bg-transparent px-3 text-sm text-muted tabular-nums transition-colors duration-150 hover:bg-slate-100 hover:text-ink active:bg-slate-200 max-[540px]:size-11 max-[540px]:justify-center max-[540px]:px-2 max-[540px]:[&>span]:hidden',
   workspace: 'site-workspace',
   glassPanel: 'rounded-2xl border border-line bg-white transition-colors duration-150',
   sectionHeading: 'flex min-w-0 items-center gap-3 [&>div]:min-w-0 [&_h2]:text-balance',
-  iconButton: 'tooltip-button grid size-11 shrink-0 place-items-center rounded-[10px] border-0 bg-transparent text-muted transition-colors duration-150 hover:bg-slate-100 hover:text-ink disabled:text-control-muted disabled:pointer-events-none',
-  primaryButton: 'tooltip-button inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-transparent bg-brand px-5 text-sm font-medium text-white tabular-nums transition-colors duration-150 hover:bg-brand-hover active:bg-brand-hover disabled:pointer-events-none disabled:bg-slate-200 disabled:text-muted',
-  secondaryButton: 'tooltip-button whitespace-nowrap [&>svg]:shrink-0 inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-brand/25 hover:bg-brand-soft hover:text-brand disabled:pointer-events-none disabled:border-line disabled:bg-slate-50 disabled:text-control-muted',
+  iconButton: 'tooltip-button grid size-11 shrink-0 place-items-center rounded-lg border-0 bg-transparent text-muted transition-colors duration-150 hover:bg-slate-100 hover:text-ink disabled:text-control-muted disabled:pointer-events-none',
+  primaryButton: 'tooltip-button inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-transparent bg-brand px-5 text-sm font-medium text-white tabular-nums transition-colors duration-150 hover:bg-brand-hover active:bg-brand-hover disabled:pointer-events-none disabled:bg-slate-200 disabled:text-muted',
+  secondaryButton: 'tooltip-button whitespace-nowrap [&>svg]:shrink-0 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink transition-colors duration-150 hover:border-brand/25 hover:bg-brand-soft hover:text-brand disabled:pointer-events-none disabled:border-line disabled:bg-slate-50 disabled:text-control-muted',
   quietButton: 'tooltip-button whitespace-nowrap inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-transparent px-2.5 text-sm font-medium text-muted transition-colors duration-150 hover:bg-brand-soft hover:text-brand disabled:pointer-events-none disabled:text-control-muted',
-  stepNumber: 'section-heading-symbol grid size-[34px] shrink-0 place-items-center rounded-[10px] bg-brand-soft text-sm font-semibold text-brand',
+  stepNumber: 'section-heading-symbol grid size-[34px] shrink-0 place-items-center rounded-lg bg-brand-soft text-sm font-semibold text-brand',
   thumbnail: 'group/thumb relative m-0 min-w-0 cursor-zoom-in overflow-hidden rounded-[5px] border-0 bg-white p-0 shadow-[0_6px_18px_rgba(31,43,58,.1)] transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[0_12px_26px_rgba(31,43,58,.16)]',
   toast: 'fixed bottom-[max(22px,env(safe-area-inset-bottom))] left-1/2 z-80 flex min-h-13 -translate-x-1/2 items-center gap-2.5 rounded-lg bg-[#262a31] px-3.5 py-2 text-[13px] text-white shadow-[0_14px_38px_rgba(0,0,0,.22)] animate-fade-in max-[540px]:bottom-[max(12px,env(safe-area-inset-bottom))] max-[540px]:w-[calc(100%-24px)]',
 }
@@ -1210,9 +1210,9 @@ function App() {
               <MoreHorizontal size={18} />
             </summary>
             <div className="absolute top-12 right-0 z-50 w-48 rounded-[14px] border border-black/8 bg-white p-2 shadow-raised">
-              <p className="flex min-h-10 items-center gap-2 rounded-[10px] px-3 text-xs font-semibold text-success"><ShieldCheck size={15} /> 本地处理，不上传</p>
+              <p className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-success"><ShieldCheck size={15} /> 本地处理，不上传</p>
               <button
-                className="flex min-h-11 w-full items-center gap-2 rounded-[10px] px-3 text-left text-sm text-ink transition-[transform,background-color,color] duration-150 hover:bg-brand-soft hover:text-brand active:scale-[.96]"
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-ink transition-[transform,background-color,color] duration-150 hover:bg-brand-soft hover:text-brand active:scale-[.96]"
                 type="button"
                 onClick={(event) => {
                   handleInstall()
@@ -1241,7 +1241,7 @@ function App() {
             event.currentTarget.value = ''
             void processFile(file)
           }}
-          className="pointer-events-none absolute size-px opacity-0"
+          hidden
           aria-label="选择 PDF 文件"
         />
         {workspaceMode === 'split' && (!source ? (
@@ -1290,7 +1290,7 @@ function App() {
                   </button>
                 </div>
 
-                <div className="mt-6 grid grid-cols-3 gap-1 rounded-[10px] bg-slate-100 p-1" role="group" aria-label="分割方式">
+                <div className="mt-6 grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1" role="group" aria-label="分割方式">
                   {modeOptions.map((option) => (
                     <button
                       key={option.value}
@@ -1421,7 +1421,7 @@ function App() {
                     <button
                       type="button"
                       className={cx(
-                        'flex min-h-10 shrink-0 items-center gap-2 rounded-[10px] border px-3 text-xs font-medium transition-[transform,background-color,border-color,color,box-shadow] duration-150 active:scale-[.96]',
+                        'flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-[transform,background-color,border-color,color,box-shadow] duration-150 active:scale-[.96]',
                         activePlanJobIndex === null
                           ? 'border-brand bg-brand text-white'
                           : 'border-line bg-white text-muted hover:border-brand/25 hover:text-brand',
@@ -1436,7 +1436,7 @@ function App() {
                       <button
                         type="button"
                         className={cx(
-                          'flex min-h-10 shrink-0 items-center gap-2 rounded-[10px] border px-3 text-xs transition-[transform,background-color,border-color,color,box-shadow] duration-150 active:scale-[.96]',
+                          'flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-xs transition-[transform,background-color,border-color,color,box-shadow] duration-150 active:scale-[.96]',
                           activePlanJobIndex === index
                             ? 'border-brand bg-brand text-white'
                             : 'border-line bg-white text-muted hover:border-brand/25 hover:text-brand',
@@ -1478,7 +1478,7 @@ function App() {
               <button className="fixed inset-0 z-[60] hidden cursor-default bg-slate-950/25 backdrop-blur-[2px] max-[900px]:block" type="button" onClick={() => setMobileSplitSettingsOpen(false)} aria-label="关闭分割设置" />
             )}
             <div className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-50 hidden min-h-[64px] items-center gap-2 rounded-2xl border border-line bg-white p-2 shadow-raised max-[900px]:flex">
-              <button className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-[10px] px-2 text-left text-sm max-[359px]:gap-1 max-[359px]:px-1 font-semibold text-ink transition-[background-color,color,transform] duration-150 hover:bg-brand-soft active:scale-[.96]" type="button" onClick={() => setMobileSplitSettingsOpen(true)} aria-expanded={mobileSplitSettingsOpen}>
+              <button className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left text-sm max-[359px]:gap-1 max-[359px]:px-1 font-semibold text-ink transition-[background-color,color,transform] duration-150 hover:bg-brand-soft active:scale-[.96]" type="button" onClick={() => setMobileSplitSettingsOpen(true)} aria-expanded={mobileSplitSettingsOpen}>
                 <Settings2 className="shrink-0 text-brand" size={18} />
                 <span className="min-w-0 truncate">{mode === 'fixed' ? `每 ${pagesPerFile || '—'} 页` : mode === 'each' ? '逐页分割' : '选择页/范围'}</span>
                 <span className="ml-auto shrink-0 text-xs font-medium text-muted">{planResult.error ? '需调整' : `${planResult.plan.length} 份`}</span>
@@ -1500,14 +1500,14 @@ function App() {
               multiple
               accept="application/pdf,.pdf"
               onChange={(event) => void processMergeFiles(event.target.files ?? undefined)}
-              className="pointer-events-none absolute size-px opacity-0"
+              hidden
               aria-label="选择多个 PDF 文件"
             />
             {mergeSources.length === 0 && <PdfUploadArea multiple loading={busy === 'loading'} disabled={isBusy} buttonClassName={ui.primaryButton} onChoose={() => mergeInputRef.current?.click()} onFiles={(files) => { void processMergeFiles(files) }} />}
 
             {mergeSources.length > 0 && (
               <>
-                <div className="merge-workspace grid grid-cols-[300px_minmax(0,1fr)] items-start gap-8 max-[1100px]:grid-cols-[280px_minmax(0,1fr)] max-[900px]:grid-cols-1">
+                <div className="merge-workspace grid grid-cols-[clamp(248px,20vw,280px)_minmax(0,1fr)] items-start gap-6 max-[900px]:grid-cols-1">
                 <section className="merge-sources min-w-0 animate-surface-enter" aria-labelledby="merge-sources-title">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className={cx(ui.sectionHeading, 'flex-1 basis-[150px]')}>
@@ -1606,7 +1606,7 @@ function App() {
                     />
                   ))}
                   <button
-                    className={cx(ui.primaryButton, 'merge-submit mt-5 w-full')}
+                    className={cx(ui.primaryButton, 'merge-submit mt-4 self-end max-[900px]:w-full')}
                     type="button"
                     onClick={() => void handleMergeSelected()}
                     disabled={isBusy || mergeSelectedPages.length === 0}
@@ -1626,7 +1626,7 @@ function App() {
                   <button className="fixed inset-0 z-[60] hidden cursor-default bg-slate-950/25 backdrop-blur-[2px] max-[900px]:block" type="button" onClick={() => setMobileMergeOrderOpen(false)} aria-label="关闭合并顺序面板" />
                 )}
                 <div className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-50 hidden min-h-[64px] items-center gap-2 rounded-2xl border border-line bg-white p-2 shadow-raised max-[900px]:flex">
-                  <button className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-[10px] px-2 text-left text-sm max-[359px]:gap-1 max-[359px]:px-1 font-semibold text-ink transition-[background-color,color,transform] duration-150 hover:bg-brand-soft active:scale-[.96]" type="button" onClick={() => setMobileMergeOrderOpen(true)} aria-expanded={mobileMergeOrderOpen} aria-controls="merge-order-panel">
+                  <button className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left text-sm max-[359px]:gap-1 max-[359px]:px-1 font-semibold text-ink transition-[background-color,color,transform] duration-150 hover:bg-brand-soft active:scale-[.96]" type="button" onClick={() => setMobileMergeOrderOpen(true)} aria-expanded={mobileMergeOrderOpen} aria-controls="merge-order-panel">
                     <ListChecks className="shrink-0 text-brand" size={18} />
                     <span className="min-w-0 truncate">合并顺序</span>
                     <span className="ml-auto shrink-0 text-xs font-medium text-muted">{mergeSelectedPages.length} 页</span>
@@ -1645,13 +1645,13 @@ function App() {
         {error && <div className="mt-4 flex min-h-12 items-center gap-2.5 rounded-lg border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-[13px] text-danger shadow-[0_8px_20px_rgba(196,65,53,.07)]" role="alert"><Info size={18} /><span className="flex-1">{error}</span><button className="grid size-9 place-items-center rounded-md border-0 bg-transparent" type="button" onClick={() => setError('')} aria-label="关闭错误提示"><X size={17} /></button></div>}
 
         {activeOutputs.length > 0 && (
-          <section ref={resultsRef} className={cx(ui.glassPanel, 'site-results mx-auto mt-5 max-w-[1120px] scroll-mt-24 animate-success-morph border-success/15 bg-white p-5.5 max-[540px]:p-4')} aria-labelledby="results-title">
-            <div className="flex items-center justify-between gap-6 max-[540px]:flex-col max-[540px]:items-stretch">
+          <section ref={resultsRef} className={cx(ui.glassPanel, 'site-results')} aria-labelledby="results-title">
+            <div className="result-heading">
               <div className={ui.sectionHeading}>
-                <span className="grid size-11 shrink-0 animate-success-pop place-items-center rounded-[14px] bg-success-soft text-success"><Check size={22} /></span>
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-success-soft text-success"><Check size={22} /></span>
                 <div><h2 className="mb-1 text-[17px] leading-tight font-semibold" id="results-title">{workspaceMode === 'merge' ? '合并完成' : 'PDF 已生成'}</h2>{workspaceMode === "split" && outputStale && <p role="status" className="mt-1 text-xs font-medium text-amber-700">设置或页面已更改，以下为上次结果，请重新生成</p>}<p className="text-xs text-muted">已生成 {activeOutputs.length} 个 PDF 文件 · 共 {activeOutputPageCount} 页</p></div>
               </div>
-              <div className="flex shrink-0 items-center gap-2 max-[720px]:flex-wrap max-[540px]:w-full">
+              <div className="result-actions">
                 <span className="text-xs text-muted">下载格式</span>
                 <div className="grid min-h-11 grid-cols-3 gap-1 rounded-[12px] border border-black/7 bg-slate-100/75 p-1" role="group" aria-label="下载格式">
                   {exportFormatOptions.map((option) => (
@@ -1696,7 +1696,7 @@ function App() {
                       {remainder && <em className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold not-italic text-amber-700">剩余页</em>}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-1.5 max-[540px]:ml-[50px] max-[540px]:w-[calc(100%-50px)]">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 max-[540px]:w-full max-[540px]:justify-start">
                     <button className={ui.secondaryButton} type="button" onClick={() => openOutputPreview(output)} disabled={isBusy} aria-label={`预览 ${output.name}`}><Eye size={17} />预览</button>
                     <button className={ui.secondaryButton} type="button" onClick={() => void handleDownloadOutput(output)} disabled={isBusy} aria-label={`${getBulkDownloadLabel(exportFormat, 1, output.pageCount)} ${output.name}`}><Download size={17} />{getBulkDownloadLabel(exportFormat, 1, output.pageCount)}</button>
                     <details className="relative">

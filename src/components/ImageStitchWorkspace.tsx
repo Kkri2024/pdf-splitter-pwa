@@ -81,17 +81,17 @@ export function ImageStitchWorkspace({ active, intake, onConsumed, onContinue, o
 
   const clearResults = () => {
     resultsRef.current.forEach(result => URL.revokeObjectURL(result.url))
-    resultsRef.current = []; setResults([])
+    resultsRef.current = []; setResults([]); setNotice('')
   }
   const commit = (update: (snapshot: Snapshot) => Snapshot) => {
-    clearResults(); setError(''); setNotice('')
+    clearResults(); setError('')
     setTimeline(current => ({ past: [...current.past, current.present].slice(-30), present: update(current.present), future: [] }))
   }
   const changeSetting = <K extends keyof StitchSettings>(key: K, value: StitchSettings[K]) => commit(snapshot => ({ ...snapshot, settings: { ...snapshot.settings, [key]: value } }))
   const updateImage = (id: string, update: (image: StitchImage) => StitchImage) => commit(snapshot => ({ ...snapshot, images: snapshot.images.map(image => image.id === id ? update(image) : image) }))
   const moveImage = (id: string, target: number) => commit(snapshot => ({ ...snapshot, images: arrayMove(snapshot.images, snapshot.images.findIndex(image => image.id === id), target) }))
   const history = (direction: 'undo' | 'redo') => {
-    clearResults(); setError(''); setNotice('')
+    clearResults(); setError('')
     setTimeline(current => direction === 'undo' && current.past.length ? {
       past: current.past.slice(0, -1), present: current.past[current.past.length - 1], future: [current.present, ...current.future].slice(0, 30),
     } : direction === 'redo' && current.future.length ? {
@@ -197,10 +197,16 @@ export function ImageStitchWorkspace({ active, intake, onConsumed, onContinue, o
     return () => { cancelled = true }
   }, [intake, busy])
 
+  const showResults = () => {
+    const section = resultSection.current
+    if (!section || !resultsRef.current.length) return
+    section.focus({ preventScroll: true })
+    section.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
+  }
   const generate = async () => {
     if (busyRef.current || !layoutState.layout || !images.length) return
     if (exportPlan.error) { setError(exportPlan.error); return }
-    busyRef.current = true; setBusy('export'); setError(''); setNotice(''); clearResults()
+    busyRef.current = true; setBusy('export'); setError(''); clearResults()
     const controller = new AbortController(); operation.current = controller
     const completed: Result[] = []
     const canvas = document.createElement('canvas')
@@ -214,8 +220,8 @@ export function ImageStitchWorkspace({ active, intake, onConsumed, onContinue, o
         canvas.width = 0; canvas.height = 0
       }
       if (!alive.current) return
-      resultsRef.current = completed; setResults(completed); setNotice(`已生成 ${completed.length} 张图片，请下载保存`)
-      window.setTimeout(() => resultSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
+      resultsRef.current = completed; setResults(completed)
+      window.setTimeout(showResults, 0)
     } catch (error) {
       completed.forEach(result => URL.revokeObjectURL(result.url))
       if (alive.current) { if (isAbort(error)) setNotice('已取消生成，编辑内容已保留'); else setError(messageOf(error)) }
@@ -255,14 +261,15 @@ export function ImageStitchWorkspace({ active, intake, onConsumed, onContinue, o
     <input ref={replaceInput} hidden type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" aria-label="选择替换图片" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) void addFiles([file], replaceId.current) }} />
     <div className="stitch-live" role="status">{progress || notice}</div>
     {error && <p role="alert" className="stitch-error">{error}</p>}
-    {!images.length ? <section className={`stitch-upload ${dragging ? 'is-dragging' : ''}`} aria-label="添加拼接图片"
+    {!images.length ? <section className={`site-upload ${dragging ? 'is-dragging' : ''}`} aria-label="添加拼接图片"
       onDragEnter={event => { event.preventDefault(); dragDepth.current++; setDragging(true) }} onDragOver={event => event.preventDefault()}
       onDragLeave={event => { event.preventDefault(); if (--dragDepth.current <= 0) setDragging(false) }}
       onDrop={event => { event.preventDefault(); dragDepth.current = 0; setDragging(false); void addFiles(Array.from(event.dataTransfer.files)) }}>
-      <FileImage size={32} aria-hidden="true" /><h2>{disabled ? '正在读取图片' : dragging ? '松开以添加图片' : '添加需要拼接的图片'}</h2>
-      <p>拖入图片，或从设备选择多张图片。</p>
+      <span className="upload-symbol" aria-hidden="true"><FileImage size={28} /></span>
+      <h2 className="upload-title">{disabled ? '正在读取图片' : dragging ? '松开以添加图片' : '拖放图片到这里'}</h2>
+      <p className="upload-description">可一次选择多张图片，按需调整顺序。</p>
       <button type="button" className="stitch-primary" disabled={disabled} onClick={() => fileInput.current?.click()}><Plus size={17} />选择图片</button>
-      <small>JPG / PNG / WebP · 单张最多 25 MB · 本次最多 120 MB</small>
+      <small className="upload-note">JPG / PNG / 静态 WebP · 单张最多 25 MB</small>
       {(timeline.past.length > 0 || timeline.future.length > 0) && <div className="stitch-empty-history">
         <button type="button" className="stitch-button" disabled={disabled || !timeline.past.length} onClick={() => history('undo')} aria-label="撤销图片编辑"><Undo2 size={17} />撤销移除</button>
         <button type="button" className="stitch-icon" disabled={disabled || !timeline.future.length} onClick={() => history('redo')} aria-label="重做图片编辑"><Redo2 size={17} /></button>
@@ -270,11 +277,24 @@ export function ImageStitchWorkspace({ active, intake, onConsumed, onContinue, o
       </div>}
     </section> : <>
       <div className="stitch-toolbar">
-        <span>{images.length} 张图片 · {formatFileSize(images.reduce((sum, image) => sum + image.bytes, 0))}</span>
+        <div className="stitch-summary">
+          <span>{images.length} 张图片 · {formatFileSize(images.reduce((sum, image) => sum + image.bytes, 0))}</span>
+          {results.length > 0 && <>
+            <span role="status">已生成 {results.length} 张</span>
+            <button type="button" className="result-link" onClick={showResults} disabled={disabled} aria-controls="stitch-results">
+              <ArrowDown size={16} aria-hidden="true" />查看结果
+            </button>
+          </>}
+        </div>
         <div><button type="button" className="stitch-button" disabled={disabled} onClick={() => fileInput.current?.click()}><Plus size={16} />添加图片</button>
           <button type="button" className="stitch-icon" disabled={disabled || !timeline.past.length} onClick={() => history('undo')} aria-label="撤销图片编辑"><Undo2 size={17} /></button>
           <button type="button" className="stitch-icon" disabled={disabled || !timeline.future.length} onClick={() => history('redo')} aria-label="重做图片编辑"><Redo2 size={17} /></button>
-          <button type="button" className="stitch-icon" disabled={disabled} onClick={clear} aria-label="清空图片及撤销记录"><Trash2 size={17} /></button></div>
+          <button type="button" className="stitch-icon" disabled={disabled} onClick={clear} aria-label="清空图片及撤销记录"><Trash2 size={17} /></button>
+          <div className="stitch-desktop-export">
+            <button type="button" className="stitch-primary" disabled={disabled || !layoutState.layout || Boolean(exportPlan.error)} onClick={() => { void generate() }}><FileImage size={17} />{busy === 'export' ? '正在生成图片' : `生成${exportPlan.regions.length > 1 ? ` ${exportPlan.regions.length} 张分段` : ''}图片`}</button>
+            {busy === 'export' && <button type="button" className="stitch-button" onClick={() => operation.current?.abort()}>取消生成</button>}
+          </div>
+        </div>
       </div>
       <div className="stitch-layout">
         <section className="stitch-sources stitch-panel" aria-labelledby="stitch-sources-title"
@@ -333,16 +353,16 @@ export function ImageStitchWorkspace({ active, intake, onConsumed, onContinue, o
             </div>
           </fieldset>
           {(layoutState.error || exportPlan.error) && <p role="alert" className="stitch-error">{layoutState.error || exportPlan.error}</p>}
-          <button type="button" className="stitch-primary stitch-generate" disabled={disabled || !layoutState.layout || Boolean(exportPlan.error)} onClick={() => { void generate() }}><FileImage size={17} />{busy === 'export' ? '正在生成图片' : `生成${exportPlan.regions.length > 1 ? ` ${exportPlan.regions.length} 张分段` : ''}图片`}</button>
-          {busy === 'export' && <button type="button" className="stitch-button stitch-generate" onClick={() => operation.current?.abort()}>取消生成</button>}
         </aside>
       </div>
       <div className="stitch-mobile-export">
         <div><span>{exportPlan.regions.length > 1 ? `分段导出 ${exportPlan.regions.length} 张` : '按当前设置生成'}</span><a href="#stitch-settings-title">调整设置</a></div>
-        <button type="button" className="stitch-primary" disabled={disabled || !layoutState.layout || Boolean(exportPlan.error)} onClick={() => { void generate() }}><FileImage size={17} />{busy === 'export' ? '正在生成' : '生成图片'}</button>
+        {busy === 'export'
+          ? <button type="button" className="stitch-button" onClick={() => operation.current?.abort()}>取消生成</button>
+          : <button type="button" className="stitch-primary" disabled={disabled || !layoutState.layout || Boolean(exportPlan.error)} onClick={() => { void generate() }}><FileImage size={17} />生成图片</button>}
       </div>
-      {results.length > 0 && <section ref={resultSection} className="stitch-results" aria-labelledby="stitch-result-title">
-        <div className="stitch-result-heading"><div><h2 id="stitch-result-title">图片已生成</h2><p>共 {results.length} 张 · {formatFileSize(results.reduce((sum, result) => sum + result.blob.size, 0))} · 请下载保存，刷新页面后不会保留。</p></div>
+      {results.length > 0 && <section ref={resultSection} id="stitch-results" tabIndex={-1} className="stitch-results" aria-labelledby="stitch-result-title">
+        <div className="result-heading"><div><h2 id="stitch-result-title">图片已生成</h2><p>共 {results.length} 张 · {formatFileSize(results.reduce((sum, result) => sum + result.blob.size, 0))} · 请下载保存，刷新页面后不会保留。</p></div>
           <button type="button" className="stitch-primary" disabled={disabled} onClick={() => { void downloadAll() }}><Download size={17} />{results.length > 1 ? '打包下载 ZIP' : '下载图片'}</button></div>
         <div className="stitch-result-grid">{results.map(result => <article className="stitch-result" key={result.name}>
           <a href={result.url} target="_blank" rel="noopener noreferrer" aria-label={`查看原尺寸图片 ${result.name}`}><img src={result.url} loading="lazy" alt={result.name} /></a>
@@ -353,6 +373,6 @@ export function ImageStitchWorkspace({ active, intake, onConsumed, onContinue, o
       {onContinue && <div className="tool-continue"><span>继续处理</span>{(['image-pdf', 'image-convert'] as const).map(destination => <button type="button" className="stitch-button" key={destination} disabled={disabled} onClick={() => onContinue(destination, results.map(result => new File([result.blob], result.name, { type: result.blob.type })))}>{destination === 'image-pdf' ? '转为 PDF' : '压缩或转换图片'}</button>)}</div>}
       </section>}
     </>}
-    <p className="stitch-privacy">图片只在本设备处理，不上传。编辑内容与结果仅保留在当前页面。</p>
+    <p className="stitch-privacy">图片只在本设备处理，不上传。本次最多 120 MB，编辑内容与结果仅保留在当前页面。</p>
   </div>
 }

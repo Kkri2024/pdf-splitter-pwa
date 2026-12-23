@@ -45,9 +45,9 @@ export function ImageToolsWorkspace({ active, tool, intake, onConsumed, onBusyCh
   }, [])
   const clearResults = () => {
     resultsRef.current.forEach(result => URL.revokeObjectURL(result.url))
-    resultsRef.current = []; setResults([])
+    resultsRef.current = []; setResults([]); setNotice('')
   }
-  const changeImages = (next: StitchImage[]) => { clearResults(); imagesRef.current = next; setImages(next); setNotice('') }
+  const changeImages = (next: StitchImage[]) => { clearResults(); imagesRef.current = next; setImages(next) }
   const addFiles = async (files: File[]) => {
     if (!files.length || busyRef.current) return
     busyRef.current = true; setBusy(true); setError(''); setNotice('')
@@ -107,7 +107,7 @@ export function ImageToolsWorkspace({ active, tool, intake, onConsumed, onBusyCh
 
   const generate = async () => {
     if (busyRef.current || !images.length) return
-    busyRef.current = true; setBusy(true); setError(''); setNotice(''); clearResults()
+    busyRef.current = true; setBusy(true); setError(''); clearResults()
     const abort = new AbortController(); controller.current = abort
     const generated: ToolResult[] = []
     try {
@@ -127,7 +127,7 @@ export function ImageToolsWorkspace({ active, tool, intake, onConsumed, onBusyCh
       if (!alive.current || abort.signal.aborted) return
       const next = generated.map(result => ({ ...result, url: URL.createObjectURL(result.blob) }))
       resultsRef.current = next; setResults(next); setNotice('处理完成，请下载保存，也可继续使用其他工具')
-      requestAnimationFrame(() => resultSection.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+      requestAnimationFrame(() => resultSection.current?.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }))
     } catch (error) { if (alive.current) setError(abort.signal.aborted ? '已取消，图片和设置已保留' : message(error)) }
     finally { if (alive.current) { busyRef.current = false; setBusy(false); setProgress('') } }
   }
@@ -143,17 +143,25 @@ export function ImageToolsWorkspace({ active, tool, intake, onConsumed, onBusyCh
   const updatePdf = (next: PdfImageSettings) => { clearResults(); setPdf(next) }
   const updateConversion = (next: ConvertSettings) => { clearResults(); setConversion(next) }
   return <div hidden={!active} className="image-tools-workspace">
-    <section className="site-intro"><h1>{title}</h1><p className="site-intro-description">{isPdf ? '把照片与截图按顺序整理成一份 PDF，每张图片一页。' : '批量调整图片尺寸、清晰度和格式，预览后下载。'}</p></section>
+    <section className={images.length ? 'site-intro site-intro-compact' : 'site-intro'}><h1>{title}</h1><p className="site-intro-description">{isPdf ? '把照片与截图按顺序整理成一份 PDF，每张图片一页。' : '批量调整图片尺寸、清晰度和格式，预览后下载。'}</p></section>
     <input ref={input} hidden type="file" multiple accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" aria-label={`${title}选择图片`} onChange={event => { const files = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ''; void addFiles(files) }} />
     {error && <p className="stitch-error" role="alert">{error}</p>}
     <p className="tool-status" role="status">{progress || notice}</p>
-    {!images.length ? <section className="stitch-upload" aria-label={`${title}添加图片`} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void addFiles(Array.from(event.dataTransfer.files)) }}>
-      <FileImage size={32} aria-hidden="true" /><h2>添加需要处理的图片</h2><p>拖入图片，或从设备选择多张 JPG、PNG、静态 WebP。</p>
+    {!images.length ? <section className="site-upload" aria-label={`${title}添加图片`} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); void addFiles(Array.from(event.dataTransfer.files)) }}>
+      <span className="upload-symbol" aria-hidden="true"><FileImage size={28} /></span>
+      <h2 className="upload-title">拖放图片到这里</h2>
+      <p className="upload-description">可一次选择多张图片，按需调整顺序。</p>
       <button type="button" className="stitch-primary" disabled={busy} onClick={() => input.current?.click()}><Plus size={17} />选择图片</button>
+      <small className="upload-note">JPG / PNG / 静态 WebP · 单张最多 25 MB</small>
     </section> : <>
       <div className="tool-toolbar"><span>{images.length} 张图片 · {formatFileSize(images.reduce((sum, image) => sum + image.bytes, 0))}</span><div>
         <button type="button" className="stitch-button" disabled={busy} onClick={() => input.current?.click()}><Plus size={16} />添加图片</button>
         <button type="button" className="stitch-button" disabled={busy} onClick={() => { if (!window.confirm('清空此工具的图片和结果？')) return; imagesRef.current.forEach(release); changeImages([]); setError('') }}>清空</button>
+        <div className="tool-export">
+          <a href={`#${tool}-settings`}>调整设置</a>
+          <button type="button" className="stitch-primary" disabled={busy || Boolean(previewError)} onClick={() => void generate()}><FileImage size={17} />{busy ? '正在处理…' : isPdf ? '生成 PDF' : '处理图片'}</button>
+          {busy && <button type="button" className="stitch-button" onClick={() => controller.current?.abort()}>取消处理</button>}
+        </div>
       </div></div>
       <div className="tool-layout">
         <section className="tool-images" aria-label="图片顺序"><h2>{isPdf ? '页面顺序' : '待处理图片'}</h2><ol>{images.map((image, index) => <li key={image.id} className={`tool-image-row ${selected?.id === image.id ? 'is-selected' : ''}`}>
@@ -165,7 +173,7 @@ export function ImageToolsWorkspace({ active, tool, intake, onConsumed, onBusyCh
           </div>
         </li>)}</ol></section>
         <section className="tool-preview" aria-label={isPdf ? 'PDF 页面预览' : '图片预览'}><h2>{isPdf ? '页面预览' : '原图预览'}</h2><div className="tool-preview-surface"><canvas ref={preview} role="img" aria-label={selected ? `预览 ${selected.name}` : '图片预览'} hidden={Boolean(previewError)} />{previewError && <p role="alert">{previewError}</p>}</div><p className="stitch-hint">{isPdf ? `第 ${images.indexOf(selected) + 1} 页 · 内容完整保留，等比适应纸张` : '处理后的尺寸和体积会在结果中显示'}</p></section>
-        <section className="tool-settings" aria-label="导出设置"><h2>导出设置</h2>
+        <section id={`${tool}-settings`} className="tool-settings" aria-label="导出设置"><h2>导出设置</h2>
           {isPdf ? <>
             <label className="stitch-field">纸张尺寸<select disabled={busy} value={pdf.paper} onChange={event => updatePdf({ ...pdf, paper: event.target.value as PdfImageSettings['paper'] })}><option value="a4">A4</option><option value="original">原图尺寸</option></select></label>
             {pdf.paper === 'a4' && <label className="stitch-field">页面方向<select disabled={busy} value={pdf.orientation} onChange={event => updatePdf({ ...pdf, orientation: event.target.value as PdfImageSettings['orientation'] })}><option value="portrait">纵向</option><option value="landscape">横向</option></select></label>}
@@ -179,11 +187,9 @@ export function ImageToolsWorkspace({ active, tool, intake, onConsumed, onBusyCh
             {conversion.format !== 'png' && <label className="stitch-slider"><span>清晰度 <b>{Math.round(conversion.quality * 100)}%</b></span><input disabled={busy} type="range" min="0.1" max="1" step="0.05" value={conversion.quality} onChange={event => updateConversion({ ...conversion, quality: Number(event.target.value) })} /></label>}
             <p className="stitch-hint">不放大小图。单张输出最多 1600 万像素；JPG 的透明区域填为白色。PNG 不使用清晰度压缩，转换后体积可能增加。</p>
           </>}
-          <button type="button" className="stitch-primary" disabled={busy || Boolean(previewError)} onClick={() => void generate()}>{busy ? '正在处理…' : isPdf ? '生成 PDF' : '处理图片'}</button>
-          {busy && <button type="button" className="stitch-button" onClick={() => controller.current?.abort()}>取消处理</button>}
         </section>
       </div>
-      {results.length > 0 && <section ref={resultSection} className="stitch-results" aria-label={`${title}结果`}><div className="stitch-result-heading"><div><h2>{isPdf ? 'PDF 已生成' : '图片已处理'}</h2><p>{isPdf ? `${images.length} 页` : `${results.length} 张`} · {formatFileSize(results.reduce((sum, result) => sum + result.blob.size, 0))} · 刷新后不会保留</p></div><button type="button" className="stitch-primary" disabled={busy} onClick={() => void downloadAll()}><Download size={17} />{results.length > 1 ? '打包下载 ZIP' : isPdf ? '下载 PDF' : '下载图片'}</button></div>
+      {results.length > 0 && <section ref={resultSection} className="stitch-results" aria-label={`${title}结果`}><div className="result-heading"><div><h2>{isPdf ? 'PDF 已生成' : '图片已处理'}</h2><p>{isPdf ? `${images.length} 页` : `${results.length} 张`} · {formatFileSize(results.reduce((sum, result) => sum + result.blob.size, 0))} · 刷新后不会保留</p></div><button type="button" className="stitch-primary" disabled={busy} onClick={() => void downloadAll()}><Download size={17} />{results.length > 1 ? '打包下载 ZIP' : isPdf ? '下载 PDF' : '下载图片'}</button></div>
         {!isPdf && <div className="stitch-result-grid">{results.map(result => <article className="stitch-result" key={result.name}><a href={result.url} target="_blank" rel="noopener noreferrer" aria-label={`查看处理后的 ${result.name}`}><img src={result.url} alt={result.name} /></a><strong>{result.name}</strong><small>{result.width} × {result.height} · {formatFileSize(result.blob.size)}</small><p className="stitch-hint">{result.blob.size < result.originalBytes! ? `体积减少 ${Math.round((1 - result.blob.size / result.originalBytes!) * 100)}%` : result.blob.size === result.originalBytes ? '体积未变化' : `体积增加 ${Math.round((result.blob.size / result.originalBytes! - 1) * 100)}%`}（原图 {formatFileSize(result.originalBytes!)}）</p><button type="button" className="stitch-button" disabled={busy} onClick={() => triggerDownload(result.blob, result.name)}>下载图片</button></article>)}</div>}
         <div className="tool-continue"><span>继续处理</span>{isPdf ? <button type="button" className="stitch-button" disabled={busy} onClick={() => onPdfContinue(resultFiles())}>加入 PDF 合并</button> : <>{(['image-pdf', 'stitch'] as ImageDestination[]).map(destination => <button type="button" className="stitch-button" key={destination} disabled={busy} onClick={() => onContinue(destination, resultFiles())}>{destination === 'stitch' ? '继续图片拼接' : '转为 PDF'}</button>)}</>}</div>
       </section>}
