@@ -59,14 +59,14 @@ it('preserves the split file and edited state after replacement fails or is canc
   await click('导出编辑后的完整 PDF'); expect(mocks.split.mock.calls[0][1][0].pages[0].rotation).toBe(90)
 })
 it('keeps custom ranges and their order/overlap independent from editor selection', async () => {
-  await upload(); await click('自定义'); await fillRange('5-6,1-3,3')
+  await upload(); await click('选择页/范围'); await fillRange('5-6,1-3,3')
   await click('编辑页面'); await click('选择 page-2'); await click('所选页面向右旋转'); await click('完成编辑')
   expect(host.querySelector<HTMLInputElement>('input[type="text"]')!.value).toBe('5-6,1-3,3')
   await click('开始分割 · 3 份')
   expect(mocks.split.mock.calls[0][1].map((job: {pages: {sourcePageIndex: number}[]}) => job.pages.map(p => p.sourcePageIndex))).toEqual([[4,5],[0,1,2],[2]])
 })
 it('blocks out-of-bounds ranges after deletion and undo restores validity', async () => {
-  await upload(); await click('自定义'); await fillRange('8'); await click('编辑页面'); await click('选择 page-1'); await click('删除所选页面')
+  await upload(); await click('选择页/范围'); await fillRange('8'); await click('编辑页面'); await click('选择 page-1'); await click('删除所选页面')
   expect(button('开始分割 · 0 份').disabled).toBe(true)
   await click('撤销页面编辑'); expect(button('开始分割 · 1 份').disabled).toBe(false)
 })
@@ -131,4 +131,14 @@ it('continues split results into merge while preserving existing merge sources a
   expect(host.textContent).toContain('existing.pdf')
   expect(host.textContent).toContain('output.pdf')
   await click('分割'); expect(host.textContent).toContain('source.pdf')
+})
+
+it('keeps the previous split result marked as stale until regenerated', async () => {
+  await upload(); await click('开始分割 · 2 份')
+  expect(host.textContent).toContain('output.pdf')
+  await click('选择页/范围'); await fillRange('2-3')
+  expect(host.textContent).toContain('output.pdf')
+  expect(host.textContent).toContain('以下为上次结果')
+  await click('重新生成 · 1 份')
+  expect(host.textContent).not.toContain('以下为上次结果')
 })

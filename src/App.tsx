@@ -114,7 +114,7 @@ interface PreviewContext {
 const modeOptions: Array<{ value: SplitMode; label: string; description: string }> = [
   { value: 'fixed', label: '每 N 页', description: '按固定页数分组' },
   { value: 'each', label: '逐页分割', description: '每页单独生成' },
-  { value: 'custom', label: '自定义', description: '指定页码范围' },
+  { value: 'custom', label: '选择页/范围', description: '指定页码范围' },
 ]
 
 const workspaceOptions: Array<{ value: WorkspaceMode; label: string; description: string }> = [
@@ -192,6 +192,7 @@ function App() {
   const [rangeSpec, setRangeSpec] = useState('')
   const [selectionOutputMode, setSelectionOutputMode] = useState<SelectionOutputMode>('segments')
   const [outputs, setOutputs] = useState<SplitOutput[]>([])
+  const [outputSnapshot, setOutputSnapshot] = useState<{ signature: string; mode: SplitMode; chunkSize: number } | null>(null)
   const [busy, setBusy] = useState<BusyState>('idle')
   const [progress, setProgress] = useState({ current: 0, total: 0 })
   const [zipProgress, setZipProgress] = useState(0)
@@ -789,6 +790,8 @@ function App() {
   )
 
   const chunkSize = Number(pagesPerFile)
+  const splitSignature = JSON.stringify([mode, pagesPerFile, rangeSpec, selectionOutputMode, editState.present.pages])
+  const outputStale = outputs.length > 0 && outputSnapshot?.signature !== splitSignature
 
   const handleSplit = async () => {
     if (!source || busy !== 'idle') return
@@ -798,7 +801,6 @@ function App() {
       return
     }
     setError('')
-    setOutputs([])
     setMobileSplitSettingsOpen(false)
     setBusy('splitting')
     setProgress({ current: 0, total: planResult.plan.length })
@@ -811,6 +813,7 @@ function App() {
       processingCancelRef.current = null
       pendingResultScrollRef.current = 'split'
       setOutputs(result)
+      setOutputSnapshot({ signature: splitSignature, mode, chunkSize })
       const modeSummary = mode === 'fixed'
         ? `每 ${pagesPerFile} 页一份`
         : mode === 'each'
@@ -826,8 +829,7 @@ function App() {
         outputBytes: result.reduce((total, output) => total + output.bytes.byteLength, 0),
       }))
     } catch (splitError) {
-      setOutputs([])
-      setError(getErrorMessage(splitError))
+        setError(getErrorMessage(splitError))
     } finally {
       processingCancelRef.current = null
       setBusy('idle')
@@ -848,6 +850,7 @@ function App() {
       processingCancelRef.current = null
       pendingResultScrollRef.current = 'split'
       setOutputs([output])
+      setOutputSnapshot({ signature: splitSignature, mode: 'each', chunkSize: 1 })
       setCopyNotice('编辑后的完整 PDF 已生成')
     } catch (exportError) {
       setError(getErrorMessage(exportError))
@@ -1068,17 +1071,17 @@ function App() {
     else selected.add(id)
     const ids = editState.present.pages.filter(page => selected.has(page.id)).map(page => page.id)
     if (editorExpanded) dispatchEdit({ type: 'set-selection', ids })
-    else { setRangeSpec(selectedIdsToRangeSpec(ids, editState.present.pages)); setOutputs([]) }
+    else { setRangeSpec(selectedIdsToRangeSpec(ids, editState.present.pages)) }
   }
 
   const handleToggleAllPages = () => {
     if (busy !== 'idle') return
     const ids = visibleSelectionIds.length === editState.present.pages.length ? [] : editState.present.pages.map(page => page.id)
     if (editorExpanded) dispatchEdit({ type: 'set-selection', ids })
-    else { setRangeSpec(selectedIdsToRangeSpec(ids, editState.present.pages)); setOutputs([]) }
+    else { setRangeSpec(selectedIdsToRangeSpec(ids, editState.present.pages)) }
   }
 
-  const handleRangeChange = (value: string) => { setRangeSpec(value); setOutputs([]) }
+  const handleRangeChange = (value: string) => { setRangeSpec(value) }
 
   const applyPageEdit = (action: Parameters<typeof dispatchEdit>[0]) => {
     if (busy !== 'idle') return
@@ -1101,7 +1104,6 @@ function App() {
       })
     }
     dispatchEdit(action)
-    setOutputs([])
   }
 
   const handlePreviewTouchEnd = (clientX: number) => {
@@ -1127,7 +1129,7 @@ function App() {
   const activeOutputs = workspaceMode === 'merge' ? mergeOutputs : outputs
   const splitButtonLabel = busy === 'splitting'
     ? `正在生成 ${progress.current}/${progress.total}`
-    : `开始分割 · ${planResult.plan.length || 0} 份`
+    : `${outputs.length ? '重新生成' : '开始分割'} · ${planResult.plan.length || 0} 份`
   const mergeButtonLabel = busy === 'merging'
     ? `正在合并 ${progress.current}/${progress.total}`
     : `生成合并 PDF · ${mergeSelectedPages.length} 页`
@@ -1297,7 +1299,6 @@ function App() {
                       className={cx('min-h-10 min-w-0 rounded-lg border px-2 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 disabled:text-control-muted', mode === option.value ? 'border-line bg-white text-brand' : 'border-transparent text-muted hover:text-ink')}
                       onClick={() => {
                         setMode(option.value)
-                        setOutputs([])
                         setError('')
 
                       }}
@@ -1321,7 +1322,7 @@ function App() {
                           max={editState.present.pages.length}
                           inputMode="numeric"
                           value={pagesPerFile}
-                          onChange={(event) => { setPagesPerFile(event.target.value); setOutputs([]) }}
+                          onChange={(event) => { setPagesPerFile(event.target.value) }}
                           disabled={isBusy}
                           aria-invalid={Boolean(planResult.error) || undefined}
                           aria-describedby={planResult.error ? 'split-plan-error' : undefined}
@@ -1352,8 +1353,8 @@ function App() {
                         aria-describedby={planResult.error ? 'split-plan-error' : undefined}
                       />
                       <span className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1" role="group" aria-label="自定义页面输出方式">
-                        <button type="button" className={cx('min-h-9 rounded-md px-2 text-xs font-semibold text-muted', selectionOutputMode === 'segments' && 'bg-white text-ink shadow-sm')} disabled={isBusy} aria-pressed={selectionOutputMode === 'segments'} onClick={() => { setSelectionOutputMode('segments'); setOutputs([]) }}>按范围分别生成</button>
-                        <button type="button" className={cx('min-h-9 rounded-md px-2 text-xs font-semibold text-muted', selectionOutputMode === 'merged' && 'bg-white text-ink shadow-sm')} disabled={isBusy} aria-pressed={selectionOutputMode === 'merged'} onClick={() => { setSelectionOutputMode('merged'); setOutputs([]) }}>合并为一份</button>
+                        <button type="button" className={cx('min-h-9 rounded-md px-2 text-xs font-semibold text-muted', selectionOutputMode === 'segments' && 'bg-white text-ink shadow-sm')} disabled={isBusy} aria-pressed={selectionOutputMode === 'segments'} onClick={() => { setSelectionOutputMode('segments') }}>按范围分别生成</button>
+                        <button type="button" className={cx('min-h-9 rounded-md px-2 text-xs font-semibold text-muted', selectionOutputMode === 'merged' && 'bg-white text-ink shadow-sm')} disabled={isBusy} aria-pressed={selectionOutputMode === 'merged'} onClick={() => { setSelectionOutputMode('merged') }}>合并为一份</button>
                       </span>
                       <span className="text-xs font-normal leading-relaxed text-muted">{selectionOutputMode === 'segments' ? '例如 1-3,5 生成两份，保留输入顺序与重叠页。' : '按当前文档顺序，将所选页面合并为一份。'} 页码以当前文档为准。</span>
                     </label>
@@ -1402,7 +1403,7 @@ function App() {
                   <span>缩略图</span>{([['small', '小'], ['medium', '中'], ['large', '大']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={thumbnailSize === value} onClick={() => setThumbnailSize(value)} className={cx('min-h-10 min-w-10 rounded-lg border px-3 transition-colors', thumbnailSize === value ? 'bg-brand-soft text-brand border-brand' : 'border-line')}>{label}</button>)}
                   {!editorExpanded && mode === 'custom' && <button className={ui.secondaryButton} type="button" onClick={handleToggleAllPages} disabled={isBusy}>{outputSelectedIds.length === editState.present.pages.length ? '取消全选' : '全选输出页面'}</button>}
                 </div>
-                {editorExpanded && <div className="editor-tools mt-4 flex animate-fade-in flex-wrap items-center gap-1.5 [&>button]:whitespace-nowrap">
+                {editorExpanded && <div className="editor-tools mt-4 flex animate-fade-in flex-wrap items-center gap-1.5 [&>button]:whitespace-nowrap"><span className="mr-1 text-xs font-medium text-purple-700">紫色为编辑选中 · 操作：旋转、删除、撤销、重做</span>
                   <button className="tooltip-button grid size-10 place-items-center rounded-md text-brand hover:bg-brand-soft" type="button" onClick={handleToggleAllPages} disabled={isBusy} aria-label={editState.present.selectedIds.length === editState.present.pages.length ? '取消全选' : '全选页面'} title={editState.present.selectedIds.length === editState.present.pages.length ? '取消全选' : '全选'}><ListChecks size={18} /></button>
                   <button className="tooltip-button grid size-10 place-items-center rounded-md text-muted hover:bg-white hover:text-brand disabled:opacity-35" type="button" onClick={() => applyPageEdit({ type: 'rotate', direction: -1 })} disabled={isBusy || editState.present.selectedIds.length === 0} aria-label="所选页面向左旋转" title="向左旋转"><RotateCcw size={18} /></button>
                   <button className="tooltip-button grid size-10 place-items-center rounded-md text-muted hover:bg-white hover:text-brand disabled:opacity-35" type="button" onClick={() => applyPageEdit({ type: 'rotate', direction: 1 })} disabled={isBusy || editState.present.selectedIds.length === 0} aria-label="所选页面向右旋转" title="向右旋转"><RotateCw size={18} /></button>
@@ -1479,13 +1480,13 @@ function App() {
             <div className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-50 hidden min-h-[64px] items-center gap-2 rounded-2xl border border-line bg-white p-2 shadow-raised max-[900px]:flex">
               <button className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-[10px] px-2 text-left text-sm max-[359px]:gap-1 max-[359px]:px-1 font-semibold text-ink transition-[background-color,color,transform] duration-150 hover:bg-brand-soft active:scale-[.96]" type="button" onClick={() => setMobileSplitSettingsOpen(true)} aria-expanded={mobileSplitSettingsOpen}>
                 <Settings2 className="shrink-0 text-brand" size={18} />
-                <span className="min-w-0 truncate">{mode === 'fixed' ? `每 ${pagesPerFile || '—'} 页` : mode === 'each' ? '逐页分割' : '自定义范围'}</span>
+                <span className="min-w-0 truncate">{mode === 'fixed' ? `每 ${pagesPerFile || '—'} 页` : mode === 'each' ? '逐页分割' : '选择页/范围'}</span>
                 <span className="ml-auto shrink-0 text-xs font-medium text-muted">{planResult.error ? '需调整' : `${planResult.plan.length} 份`}</span>
               </button>
               <button className={cx(ui.primaryButton, 'shrink-0 px-3 max-[359px]:px-2')} type="button" onClick={handleSplit} disabled={isBusy || Boolean(planResult.error)}>
                 {busy === 'splitting' ? <RefreshCw className="animate-spin" size={18} /> : <Scissors size={18} />}
                 <span className="max-[540px]:hidden">{splitButtonLabel}</span>
-                <span className="hidden max-[540px]:inline">开始分割</span>
+                <span className="hidden max-[540px]:inline">{outputs.length ? "重新生成" : "开始分割"}</span>
               </button>
             </div>
           </>
@@ -1648,7 +1649,7 @@ function App() {
             <div className="flex items-center justify-between gap-6 max-[540px]:flex-col max-[540px]:items-stretch">
               <div className={ui.sectionHeading}>
                 <span className="grid size-11 shrink-0 animate-success-pop place-items-center rounded-[14px] bg-success-soft text-success"><Check size={22} /></span>
-                <div><h2 className="mb-1 text-[17px] leading-tight font-semibold" id="results-title">{workspaceMode === 'merge' ? '合并完成' : 'PDF 已生成'}</h2><p className="text-xs text-muted">已生成 {activeOutputs.length} 个 PDF 文件 · 共 {activeOutputPageCount} 页</p></div>
+                <div><h2 className="mb-1 text-[17px] leading-tight font-semibold" id="results-title">{workspaceMode === 'merge' ? '合并完成' : 'PDF 已生成'}</h2>{workspaceMode === "split" && outputStale && <p role="status" className="mt-1 text-xs font-medium text-amber-700">设置或页面已更改，以下为上次结果，请重新生成</p>}<p className="text-xs text-muted">已生成 {activeOutputs.length} 个 PDF 文件 · 共 {activeOutputPageCount} 页</p></div>
               </div>
               <div className="flex shrink-0 items-center gap-2 max-[720px]:flex-wrap max-[540px]:w-full">
                 <span className="text-xs text-muted">下载格式</span>
@@ -1684,7 +1685,7 @@ function App() {
             </div>
             <div className="mt-5 border-t border-black/10">
               {activeOutputs.map((output, index) => {
-                const remainder = workspaceMode === 'split' && isRemainderOutput(outputs, index, mode, chunkSize)
+                const remainder = workspaceMode === 'split' && isRemainderOutput(outputs, index, outputSnapshot?.mode ?? mode, outputSnapshot?.chunkSize ?? chunkSize)
                 return (
                 <div className="group flex min-h-[72px] animate-surface-enter items-center gap-3 border-b border-black/10 py-3 max-[540px]:flex-wrap max-[540px]:items-start" key={output.name}>
                   <span className={cx('grid size-[38px] shrink-0 place-items-center rounded-lg bg-success-soft text-success transition-[background-color,border-color,color,opacity] duration-150', remainder && 'border border-dashed border-amber-400/60 bg-amber-50 text-amber-700 opacity-80')}><FileText size={18} /></span>

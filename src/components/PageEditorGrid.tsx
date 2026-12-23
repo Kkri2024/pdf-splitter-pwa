@@ -96,7 +96,7 @@ function SortablePage({
   return (
     <article
       ref={setNodeRef}
-      className={`pdf-page group/page relative min-w-0 overflow-visible ${showSelection && selected ? 'is-selected' : ''} ${isDragging ? 'is-dragging' : ''} ${menuOpen ? 'has-menu' : ''}`}
+      className={`pdf-page group/page relative min-w-0 overflow-visible ${editing ? 'is-editing-selection' : ''} ${showSelection && selected ? 'is-selected' : ''} ${isDragging ? 'is-dragging' : ''} ${menuOpen ? 'has-menu' : ''}`}
       data-source-name={page.sourceName}
       style={{ transform: CSS.Transform.toString(transform), transition }}
     >
@@ -165,6 +165,8 @@ function SortablePage({
 export function PageEditorGrid(props: PageEditorGridProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
+  const [jumpPage, setJumpPage] = useState('')
+  const [jumpError, setJumpError] = useState(false)
   const targetWidth = { small: 150, medium: width < 500 ? 145 : 210, large: 290 }[props.thumbnailSize ?? 'medium']
   const columns = Math.max(1, Math.floor((width + 16) / (targetWidth + 16)))
   const rows = useMemo(() => Array.from({ length: Math.ceil(props.pages.length / columns) }, (_, index) => props.pages.slice(index * columns, index * columns + columns)), [columns, props.pages])
@@ -189,6 +191,16 @@ export function PageEditorGrid(props: PageEditorGridProps) {
     if (props.viewKey !== undefined && scrollRef.current) scrollRef.current.scrollTop = 0
   }, [props.viewKey])
 
+  const visibleRow = virtualizer.getVirtualItems().find(row => row.end > (virtualizer.scrollOffset ?? 0))?.index ?? 0
+  const currentIndex = Math.min(visibleRow * columns, Math.max(0, props.pages.length - 1))
+  const currentPage = props.pages[currentIndex] ? (props.pagePositions?.[props.pages[currentIndex].id] ?? currentIndex + 1) : 0
+  const jumpToPage = () => {
+    const number = Number(jumpPage)
+    const index = props.pages.findIndex((page, i) => (props.pagePositions?.[page.id] ?? i + 1) === number)
+    if (Number.isInteger(number) && index >= 0) { setJumpError(false); virtualizer.scrollToIndex(Math.floor(index / columns), { align: 'start' }) }
+    else setJumpError(true)
+  }
+
   const handleDragEnd = (event: DragEndEvent) => {
     const activeId = String(event.active.id)
     const overId = event.over ? String(event.over.id) : ''
@@ -197,6 +209,7 @@ export function PageEditorGrid(props: PageEditorGridProps) {
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      {props.pages.length > columns * 2 && <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted"><span>当前位置：第 {currentPage} 页</span><label>跳至当前列表页码 <input className="ml-1 w-16 rounded border border-black/15 px-2 py-1 text-ink" type="number" min="1" value={jumpPage} onChange={event => { setJumpPage(event.target.value); setJumpError(false) }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); jumpToPage() } }} /></label><button type="button" className="rounded border border-black/15 px-2 py-1" onClick={jumpToPage}>跳转</button>{jumpError && <span role="alert" className="text-danger">页码不在当前列表中</span>}</div>}
       <SortableContext items={props.pages.map((page) => page.id)} strategy={rectSortingStrategy}>
         <div
           ref={scrollRef}

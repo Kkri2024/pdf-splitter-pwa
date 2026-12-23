@@ -430,3 +430,7 @@
   .tool-preview-surface canvas { max-height: 320px; }
   .tool-settings input[type="text"] { font-size: 16px; }
 }
+
+/* 编辑选择与输出选择使用不同的视觉状态 */
+.pdf-page.is-editing-selection.is-selected .pdf-page-preview { border-color: #7c3aed; box-shadow: 0 0 0 2px #7c3aed; }
+.pdf-page.is-editing-selection .page-selection.is-selected .page-selection-mark { background: #7c3aed; border-color: #7c3aed; }
